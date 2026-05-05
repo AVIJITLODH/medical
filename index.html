@@ -1,0 +1,1853 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>KMC Medical Fecilities Kiosk Estimation</title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/KMC_1.js"></script>
+        <script src="data/WardBoundary_2.js"></script>
+        <script src="data/pop_den_3.js"></script>
+        <script src="data/MajorRoads_4.js"></script>
+        <script src="data/NusringHomeEclipse_5.js"></script>
+        <script src="data/NonGovtHospitalEclipse_6.js"></script>
+        <script src="data/MetarnityCenterEclipse_7.js"></script>
+        <script src="data/MedicalLabEclipse_8.js"></script>
+        <script src="data/HealthCareCenterEclipse_9.js"></script>
+        <script src="data/GovtHospitalEclipse_10.js"></script>
+        <script src="data/GovtHospital_11.js"></script>
+        <script src="data/MedicalLab_12.js"></script>
+        <script src="data/MetarnityCenter_13.js"></script>
+        <script src="data/NonGovtHospital_14.js"></script>
+        <script src="data/NursingHome_15.js"></script>
+        <script src="data/HealthCareCenter_16.js"></script>
+        <script src="data/VoronoiPolygonofPredictedBestArea_17.js"></script>
+        <script src="data/BestAreaForAllMedicalFecilities_18.js"></script>
+        <script src="data/PredictedBestAreaForMedicalKiosk_19.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: '#ffff00',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: '#ffff00',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[22.438286159209937,88.20207827542664],[22.633477370975783,88.61131587150732]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var title = new L.Control({'position':'topleft'});
+        title.onAdd = function (map) {
+            this._div = L.DomUtil.create('div', 'info');
+            this.update();
+            return this._div;
+        };
+        title.update = function () {
+            this._div.innerHTML = '<h2>KMC Medical Fecilities Kiosk Estimation</h2>';
+        };
+        title.addTo(map);
+        var abstract = new L.Control({'position':'bottomright'});
+        abstract.onAdd = function (map) {
+            this._div = L.DomUtil.create('div',
+            'leaflet-control abstract');
+            this._div.id = 'abstract'
+                this._div.setAttribute("onmouseenter", "abstract.show()");
+                this._div.setAttribute("onmouseleave", "abstract.hide()");
+                this.hide();
+                return this._div;
+            };
+            abstract.hide = function () {
+                this._div.classList.remove("abstractUncollapsed");
+                this._div.classList.add("abstract");
+                this._div.innerHTML = 'i'
+            }
+            abstract.show = function () {
+                this._div.classList.remove("abstract");
+                this._div.classList.add("abstractUncollapsed");
+                this._div.innerHTML = 'The proposed KMC medical facility kiosk network is planned using a spatial optimization approach that identifies the most suitable locations based on both absolute and relative accessibility. Absolute accessibility reflects how easily a location can be reached in terms of distance, travel time, and connectivity to transport networks, while relative accessibility compares each site’s accessibility against surrounding areas to highlight underserved zones. Using a location-allocation model, the study first maps existing medical facilities and population distribution, then identifies high-demand regions that currently lack adequate access. Candidate kiosk locations are generated within these regions and ranked according to their ability to maximize coverage, minimize travel burden, and improve service equity. The final “best areas” are those that achieve the highest combined accessibility scores while also filling spatial gaps in the existing healthcare network, ensuring that kiosks are strategically placed where they can deliver the greatest overall benefit to the population.';
+        };
+        abstract.addTo(map);
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_StreetView_0');
+        map.getPane('pane_StreetView_0').style.zIndex = 400;
+        var layer_StreetView_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            pane: 'pane_StreetView_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_StreetView_0;
+        map.addLayer(layer_StreetView_0);
+        function pop_KMC_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['no'] !== null ? autolinker.link(String(feature.properties['no']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['wrd_area'] !== null ? autolinker.link(String(feature.properties['wrd_area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ID'] !== null ? autolinker.link(String(feature.properties['ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Area'] !== null ? autolinker.link(String(feature.properties['Shape_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_KMC_1_0() {
+            return {
+                pane: 'pane_KMC_1',
+                opacity: 1,
+                color: 'rgba(227,26,28,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(125,139,143,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_KMC_1');
+        map.getPane('pane_KMC_1').style.zIndex = 401;
+        map.getPane('pane_KMC_1').style['mix-blend-mode'] = 'normal';
+        var layer_KMC_1 = new L.geoJson(json_KMC_1, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_KMC_1',
+            layerName: 'layer_KMC_1',
+            pane: 'pane_KMC_1',
+            onEachFeature: pop_KMC_1,
+            style: style_KMC_1_0,
+        });
+        bounds_group.addLayer(layer_KMC_1);
+        map.addLayer(layer_KMC_1);
+        function pop_WardBoundary_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Ward No:</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_WardBoundary_2_0() {
+            return {
+                pane: 'pane_WardBoundary_2',
+                opacity: 1,
+                color: 'rgba(227,26,28,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(164,113,88,0.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_WardBoundary_2');
+        map.getPane('pane_WardBoundary_2').style.zIndex = 402;
+        map.getPane('pane_WardBoundary_2').style['mix-blend-mode'] = 'normal';
+        var layer_WardBoundary_2 = new L.geoJson(json_WardBoundary_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_WardBoundary_2',
+            layerName: 'layer_WardBoundary_2',
+            pane: 'pane_WardBoundary_2',
+            onEachFeature: pop_WardBoundary_2,
+            style: style_WardBoundary_2_0,
+        });
+        bounds_group.addLayer(layer_WardBoundary_2);
+        map.addLayer(layer_WardBoundary_2);
+        function pop_pop_den_3(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Ward No. :</th>\
+                        <td class="visible-with-data" id="Ward_1">' + (feature.properties['Ward_1'] !== null ? autolinker.link(String(feature.properties['Ward_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Total Population :</th>\
+                        <td class="visible-with-data" id="TOT_P">' + (feature.properties['TOT_P'] !== null ? autolinker.link(String(feature.properties['TOT_P']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Population Density :</th>\
+                        <td class="visible-with-data" id="pop_den">' + (feature.properties['pop_den'] !== null ? autolinker.link(String(feature.properties['pop_den']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_pop_den_3_0(feature) {
+            if (feature.properties['pop_den'] >= 0.001867 && feature.properties['pop_den'] <= 0.004659 ) {
+                return {
+                pane: 'pane_pop_den_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['pop_den'] >= 0.004659 && feature.properties['pop_den'] <= 0.005692 ) {
+                return {
+                pane: 'pane_pop_den_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,191,191,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['pop_den'] >= 0.005692 && feature.properties['pop_den'] <= 0.007159 ) {
+                return {
+                pane: 'pane_pop_den_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,128,128,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['pop_den'] >= 0.007159 && feature.properties['pop_den'] <= 0.009198 ) {
+                return {
+                pane: 'pane_pop_den_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,64,64,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['pop_den'] >= 0.009198 && feature.properties['pop_den'] <= 0.021799 ) {
+                return {
+                pane: 'pane_pop_den_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,0,0,1.0)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_pop_den_3');
+        map.getPane('pane_pop_den_3').style.zIndex = 403;
+        map.getPane('pane_pop_den_3').style['mix-blend-mode'] = 'normal';
+        var layer_pop_den_3 = new L.geoJson(json_pop_den_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_pop_den_3',
+            layerName: 'layer_pop_den_3',
+            pane: 'pane_pop_den_3',
+            onEachFeature: pop_pop_den_3,
+            style: style_pop_den_3_0,
+        });
+        bounds_group.addLayer(layer_pop_den_3);
+        map.addLayer(layer_pop_den_3);
+        function pop_MajorRoads_4(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID_1'] !== null ? autolinker.link(String(feature.properties['OBJECTID_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['osm_id'] !== null ? autolinker.link(String(feature.properties['osm_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['code'] !== null ? autolinker.link(String(feature.properties['code']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fclass'] !== null ? autolinker.link(String(feature.properties['fclass']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['name'] !== null ? autolinker.link(String(feature.properties['name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ref'] !== null ? autolinker.link(String(feature.properties['ref']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['oneway'] !== null ? autolinker.link(String(feature.properties['oneway']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['maxspeed'] !== null ? autolinker.link(String(feature.properties['maxspeed']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['layer'] !== null ? autolinker.link(String(feature.properties['layer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['bridge'] !== null ? autolinker.link(String(feature.properties['bridge']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['tunnel'] !== null ? autolinker.link(String(feature.properties['tunnel']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ER_ID'] !== null ? autolinker.link(String(feature.properties['ER_ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['STATE_ID'] !== null ? autolinker.link(String(feature.properties['STATE_ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['BLOCK_ID'] !== null ? autolinker.link(String(feature.properties['BLOCK_ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DISTRICT_I'] !== null ? autolinker.link(String(feature.properties['DISTRICT_I']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['DRRP_ROAD_'] !== null ? autolinker.link(String(feature.properties['DRRP_ROAD_']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RoadCatego'] !== null ? autolinker.link(String(feature.properties['RoadCatego']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RoadName'] !== null ? autolinker.link(String(feature.properties['RoadName']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RoadOwner'] !== null ? autolinker.link(String(feature.properties['RoadOwner']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Leng'] !== null ? autolinker.link(String(feature.properties['Shape_Leng']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['OBJECTID_2'] !== null ? autolinker.link(String(feature.properties['OBJECTID_2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Le_1'] !== null ? autolinker.link(String(feature.properties['Shape_Le_1']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Shape_Le_2'] !== null ? autolinker.link(String(feature.properties['Shape_Le_2']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MajorRoads_4_0() {
+            return {
+                pane: 'pane_MajorRoads_4',
+                opacity: 1,
+                color: 'rgba(196,60,57,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_MajorRoads_4');
+        map.getPane('pane_MajorRoads_4').style.zIndex = 404;
+        map.getPane('pane_MajorRoads_4').style['mix-blend-mode'] = 'normal';
+        var layer_MajorRoads_4 = new L.geoJson(json_MajorRoads_4, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MajorRoads_4',
+            layerName: 'layer_MajorRoads_4',
+            pane: 'pane_MajorRoads_4',
+            onEachFeature: pop_MajorRoads_4,
+            style: style_MajorRoads_4_0,
+        });
+        bounds_group.addLayer(layer_MajorRoads_4);
+        map.addLayer(layer_MajorRoads_4);
+        function pop_NusringHomeEclipse_5(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_NusringHomeEclipse_5_0() {
+            return {
+                pane: 'pane_NusringHomeEclipse_5',
+                opacity: 1,
+                color: 'rgba(232,28,165,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,89,137,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_NusringHomeEclipse_5');
+        map.getPane('pane_NusringHomeEclipse_5').style.zIndex = 405;
+        map.getPane('pane_NusringHomeEclipse_5').style['mix-blend-mode'] = 'normal';
+        var layer_NusringHomeEclipse_5 = new L.geoJson(json_NusringHomeEclipse_5, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_NusringHomeEclipse_5',
+            layerName: 'layer_NusringHomeEclipse_5',
+            pane: 'pane_NusringHomeEclipse_5',
+            onEachFeature: pop_NusringHomeEclipse_5,
+            style: style_NusringHomeEclipse_5_0,
+        });
+        bounds_group.addLayer(layer_NusringHomeEclipse_5);
+        map.addLayer(layer_NusringHomeEclipse_5);
+        function pop_NonGovtHospitalEclipse_6(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_NonGovtHospitalEclipse_6_0() {
+            return {
+                pane: 'pane_NonGovtHospitalEclipse_6',
+                opacity: 1,
+                color: 'rgba(185,55,217,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(152,125,183,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_NonGovtHospitalEclipse_6');
+        map.getPane('pane_NonGovtHospitalEclipse_6').style.zIndex = 406;
+        map.getPane('pane_NonGovtHospitalEclipse_6').style['mix-blend-mode'] = 'normal';
+        var layer_NonGovtHospitalEclipse_6 = new L.geoJson(json_NonGovtHospitalEclipse_6, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_NonGovtHospitalEclipse_6',
+            layerName: 'layer_NonGovtHospitalEclipse_6',
+            pane: 'pane_NonGovtHospitalEclipse_6',
+            onEachFeature: pop_NonGovtHospitalEclipse_6,
+            style: style_NonGovtHospitalEclipse_6_0,
+        });
+        bounds_group.addLayer(layer_NonGovtHospitalEclipse_6);
+        map.addLayer(layer_NonGovtHospitalEclipse_6);
+        function pop_MetarnityCenterEclipse_7(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MetarnityCenterEclipse_7_0() {
+            return {
+                pane: 'pane_MetarnityCenterEclipse_7',
+                opacity: 1,
+                color: 'rgba(255,127,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(183,72,75,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_MetarnityCenterEclipse_7');
+        map.getPane('pane_MetarnityCenterEclipse_7').style.zIndex = 407;
+        map.getPane('pane_MetarnityCenterEclipse_7').style['mix-blend-mode'] = 'normal';
+        var layer_MetarnityCenterEclipse_7 = new L.geoJson(json_MetarnityCenterEclipse_7, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MetarnityCenterEclipse_7',
+            layerName: 'layer_MetarnityCenterEclipse_7',
+            pane: 'pane_MetarnityCenterEclipse_7',
+            onEachFeature: pop_MetarnityCenterEclipse_7,
+            style: style_MetarnityCenterEclipse_7_0,
+        });
+        bounds_group.addLayer(layer_MetarnityCenterEclipse_7);
+        map.addLayer(layer_MetarnityCenterEclipse_7);
+        function pop_MedicalLabEclipse_8(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MedicalLabEclipse_8_0() {
+            return {
+                pane: 'pane_MedicalLabEclipse_8',
+                opacity: 1,
+                color: 'rgba(166,206,227,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 3.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,113,141,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_MedicalLabEclipse_8');
+        map.getPane('pane_MedicalLabEclipse_8').style.zIndex = 408;
+        map.getPane('pane_MedicalLabEclipse_8').style['mix-blend-mode'] = 'normal';
+        var layer_MedicalLabEclipse_8 = new L.geoJson(json_MedicalLabEclipse_8, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_MedicalLabEclipse_8',
+            layerName: 'layer_MedicalLabEclipse_8',
+            pane: 'pane_MedicalLabEclipse_8',
+            onEachFeature: pop_MedicalLabEclipse_8,
+            style: style_MedicalLabEclipse_8_0,
+        });
+        bounds_group.addLayer(layer_MedicalLabEclipse_8);
+        map.addLayer(layer_MedicalLabEclipse_8);
+        function pop_HealthCareCenterEclipse_9(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_HealthCareCenterEclipse_9_0() {
+            return {
+                pane: 'pane_HealthCareCenterEclipse_9',
+                opacity: 1,
+                color: 'rgba(251,154,153,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 3.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(243,166,178,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_HealthCareCenterEclipse_9');
+        map.getPane('pane_HealthCareCenterEclipse_9').style.zIndex = 409;
+        map.getPane('pane_HealthCareCenterEclipse_9').style['mix-blend-mode'] = 'normal';
+        var layer_HealthCareCenterEclipse_9 = new L.geoJson(json_HealthCareCenterEclipse_9, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_HealthCareCenterEclipse_9',
+            layerName: 'layer_HealthCareCenterEclipse_9',
+            pane: 'pane_HealthCareCenterEclipse_9',
+            onEachFeature: pop_HealthCareCenterEclipse_9,
+            style: style_HealthCareCenterEclipse_9_0,
+        });
+        bounds_group.addLayer(layer_HealthCareCenterEclipse_9);
+        map.addLayer(layer_HealthCareCenterEclipse_9);
+        function pop_GovtHospitalEclipse_10(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Id'] !== null ? autolinker.link(String(feature.properties['Id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterX'] !== null ? autolinker.link(String(feature.properties['CenterX']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['CenterY'] !== null ? autolinker.link(String(feature.properties['CenterY']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['XStdDist'] !== null ? autolinker.link(String(feature.properties['XStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['YStdDist'] !== null ? autolinker.link(String(feature.properties['YStdDist']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rotation'] !== null ? autolinker.link(String(feature.properties['Rotation']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_GovtHospitalEclipse_10_0() {
+            return {
+                pane: 'pane_GovtHospitalEclipse_10',
+                opacity: 1,
+                color: 'rgba(253,191,111,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(60,213,90,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_GovtHospitalEclipse_10');
+        map.getPane('pane_GovtHospitalEclipse_10').style.zIndex = 410;
+        map.getPane('pane_GovtHospitalEclipse_10').style['mix-blend-mode'] = 'normal';
+        var layer_GovtHospitalEclipse_10 = new L.geoJson(json_GovtHospitalEclipse_10, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_GovtHospitalEclipse_10',
+            layerName: 'layer_GovtHospitalEclipse_10',
+            pane: 'pane_GovtHospitalEclipse_10',
+            onEachFeature: pop_GovtHospitalEclipse_10,
+            style: style_GovtHospitalEclipse_10_0,
+        });
+        bounds_group.addLayer(layer_GovtHospitalEclipse_10);
+        map.addLayer(layer_GovtHospitalEclipse_10);
+        function pop_GovtHospital_11(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_GovtHospital_11_0() {
+            return {
+                pane: 'pane_GovtHospital_11',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(229,182,54,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_GovtHospital_11');
+        map.getPane('pane_GovtHospital_11').style.zIndex = 411;
+        map.getPane('pane_GovtHospital_11').style['mix-blend-mode'] = 'normal';
+        var layer_GovtHospital_11 = new L.geoJson(json_GovtHospital_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_GovtHospital_11',
+            layerName: 'layer_GovtHospital_11',
+            pane: 'pane_GovtHospital_11',
+            onEachFeature: pop_GovtHospital_11,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_GovtHospital_11_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_GovtHospital_11);
+        map.addLayer(layer_GovtHospital_11);
+        function pop_MedicalLab_12(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MedicalLab_12_0() {
+            return {
+                pane: 'pane_MedicalLab_12',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(243,166,178,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_MedicalLab_12');
+        map.getPane('pane_MedicalLab_12').style.zIndex = 412;
+        map.getPane('pane_MedicalLab_12').style['mix-blend-mode'] = 'normal';
+        var layer_MedicalLab_12 = new L.geoJson(json_MedicalLab_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MedicalLab_12',
+            layerName: 'layer_MedicalLab_12',
+            pane: 'pane_MedicalLab_12',
+            onEachFeature: pop_MedicalLab_12,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_MedicalLab_12_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_MedicalLab_12);
+        map.addLayer(layer_MedicalLab_12);
+        function pop_MetarnityCenter_13(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_MetarnityCenter_13_0() {
+            return {
+                pane: 'pane_MetarnityCenter_13',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(183,72,75,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_MetarnityCenter_13');
+        map.getPane('pane_MetarnityCenter_13').style.zIndex = 413;
+        map.getPane('pane_MetarnityCenter_13').style['mix-blend-mode'] = 'normal';
+        var layer_MetarnityCenter_13 = new L.geoJson(json_MetarnityCenter_13, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MetarnityCenter_13',
+            layerName: 'layer_MetarnityCenter_13',
+            pane: 'pane_MetarnityCenter_13',
+            onEachFeature: pop_MetarnityCenter_13,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_MetarnityCenter_13_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_MetarnityCenter_13);
+        map.addLayer(layer_MetarnityCenter_13);
+        function pop_NonGovtHospital_14(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_NonGovtHospital_14_0() {
+            return {
+                pane: 'pane_NonGovtHospital_14',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(152,125,183,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_NonGovtHospital_14');
+        map.getPane('pane_NonGovtHospital_14').style.zIndex = 414;
+        map.getPane('pane_NonGovtHospital_14').style['mix-blend-mode'] = 'normal';
+        var layer_NonGovtHospital_14 = new L.geoJson(json_NonGovtHospital_14, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_NonGovtHospital_14',
+            layerName: 'layer_NonGovtHospital_14',
+            pane: 'pane_NonGovtHospital_14',
+            onEachFeature: pop_NonGovtHospital_14,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_NonGovtHospital_14_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_NonGovtHospital_14);
+        map.addLayer(layer_NonGovtHospital_14);
+        function pop_NursingHome_15(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_NursingHome_15_0() {
+            return {
+                pane: 'pane_NursingHome_15',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,89,137,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_NursingHome_15');
+        map.getPane('pane_NursingHome_15').style.zIndex = 415;
+        map.getPane('pane_NursingHome_15').style['mix-blend-mode'] = 'normal';
+        var layer_NursingHome_15 = new L.geoJson(json_NursingHome_15, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_NursingHome_15',
+            layerName: 'layer_NursingHome_15',
+            pane: 'pane_NursingHome_15',
+            onEachFeature: pop_NursingHome_15,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_NursingHome_15_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_NursingHome_15);
+        map.addLayer(layer_NursingHome_15);
+        function pop_HealthCareCenter_16(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Name</th>\
+                        <td class="visible-with-data" id="Name">' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_HealthCareCenter_16_0() {
+            return {
+                pane: 'pane_HealthCareCenter_16',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(31,120,180,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_HealthCareCenter_16');
+        map.getPane('pane_HealthCareCenter_16').style.zIndex = 416;
+        map.getPane('pane_HealthCareCenter_16').style['mix-blend-mode'] = 'normal';
+        var layer_HealthCareCenter_16 = new L.geoJson(json_HealthCareCenter_16, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_HealthCareCenter_16',
+            layerName: 'layer_HealthCareCenter_16',
+            pane: 'pane_HealthCareCenter_16',
+            onEachFeature: pop_HealthCareCenter_16,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_HealthCareCenter_16_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_HealthCareCenter_16);
+        map.addLayer(layer_HealthCareCenter_16);
+        function pop_VoronoiPolygonofPredictedBestArea_17(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Location ID :</th>\
+                        <td class="visible-with-data" id="location">' + (feature.properties['location'] !== null ? autolinker.link(String(feature.properties['location']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_VoronoiPolygonofPredictedBestArea_17_0() {
+            return {
+                pane: 'pane_VoronoiPolygonofPredictedBestArea_17',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(201,72,231,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_VoronoiPolygonofPredictedBestArea_17');
+        map.getPane('pane_VoronoiPolygonofPredictedBestArea_17').style.zIndex = 417;
+        map.getPane('pane_VoronoiPolygonofPredictedBestArea_17').style['mix-blend-mode'] = 'normal';
+        var layer_VoronoiPolygonofPredictedBestArea_17 = new L.geoJson(json_VoronoiPolygonofPredictedBestArea_17, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_VoronoiPolygonofPredictedBestArea_17',
+            layerName: 'layer_VoronoiPolygonofPredictedBestArea_17',
+            pane: 'pane_VoronoiPolygonofPredictedBestArea_17',
+            onEachFeature: pop_VoronoiPolygonofPredictedBestArea_17,
+            style: style_VoronoiPolygonofPredictedBestArea_17_0,
+        });
+        bounds_group.addLayer(layer_VoronoiPolygonofPredictedBestArea_17);
+        map.addLayer(layer_VoronoiPolygonofPredictedBestArea_17);
+        function pop_BestAreaForAllMedicalFecilities_18(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['ID'] !== null ? autolinker.link(String(feature.properties['ID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['GRIDCODE'] !== null ? autolinker.link(String(feature.properties['GRIDCODE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_BestAreaForAllMedicalFecilities_18_0() {
+            return {
+                pane: 'pane_BestAreaForAllMedicalFecilities_18',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,207,80,1.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_BestAreaForAllMedicalFecilities_18');
+        map.getPane('pane_BestAreaForAllMedicalFecilities_18').style.zIndex = 418;
+        map.getPane('pane_BestAreaForAllMedicalFecilities_18').style['mix-blend-mode'] = 'normal';
+        var layer_BestAreaForAllMedicalFecilities_18 = new L.geoJson(json_BestAreaForAllMedicalFecilities_18, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_BestAreaForAllMedicalFecilities_18',
+            layerName: 'layer_BestAreaForAllMedicalFecilities_18',
+            pane: 'pane_BestAreaForAllMedicalFecilities_18',
+            onEachFeature: pop_BestAreaForAllMedicalFecilities_18,
+            style: style_BestAreaForAllMedicalFecilities_18_0,
+        });
+        bounds_group.addLayer(layer_BestAreaForAllMedicalFecilities_18);
+        map.addLayer(layer_BestAreaForAllMedicalFecilities_18);
+        function pop_PredictedBestAreaForMedicalKiosk_19(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">ID :</th>\
+                        <td class="visible-with-data" id="pd">' + (feature.properties['pd'] !== null ? autolinker.link(String(feature.properties['pd']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Absolute Accessibility Rank :</th>\
+                        <td class="visible-with-data" id="rank">' + (feature.properties['rank'] !== null ? autolinker.link(String(feature.properties['rank']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Relative Accessibility Rank :</th>\
+                        <td class="visible-with-data" id="relative_r">' + (feature.properties['relative_r'] !== null ? autolinker.link(String(feature.properties['relative_r']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">OD Cost Matrix Rank :</th>\
+                        <td class="visible-with-data" id="reverse_od">' + (feature.properties['reverse_od'] !== null ? autolinker.link(String(feature.properties['reverse_od']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Overall Ranking :</th>\
+                        <td class="visible-with-data" id="overall_ra">' + (feature.properties['overall_ra'] !== null ? autolinker.link(String(feature.properties['overall_ra']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PredictedBestAreaForMedicalKiosk_19_0(feature) {
+            if (feature.properties['overall_ra'] >= 1.000000 && feature.properties['overall_ra'] <= 1.000000 ) {
+                return {
+                pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+                radius: 16.000000000000007,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,60,57,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['overall_ra'] >= 1.000000 && feature.properties['overall_ra'] <= 3.000000 ) {
+                return {
+                pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+                radius: 12.500000000000004,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,60,57,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['overall_ra'] >= 3.000000 && feature.properties['overall_ra'] <= 5.000000 ) {
+                return {
+                pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+                radius: 8.999999999999998,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,60,57,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['overall_ra'] >= 5.000000 && feature.properties['overall_ra'] <= 7.000000 ) {
+                return {
+                pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+                radius: 5.499999999999993,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,60,57,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['overall_ra'] >= 7.000000 && feature.properties['overall_ra'] <= 10.000000 ) {
+                return {
+                pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+                radius: 1.9999999999999893,
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(196,60,57,1.0)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_PredictedBestAreaForMedicalKiosk_19');
+        map.getPane('pane_PredictedBestAreaForMedicalKiosk_19').style.zIndex = 419;
+        map.getPane('pane_PredictedBestAreaForMedicalKiosk_19').style['mix-blend-mode'] = 'normal';
+        var layer_PredictedBestAreaForMedicalKiosk_19 = new L.geoJson(json_PredictedBestAreaForMedicalKiosk_19, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PredictedBestAreaForMedicalKiosk_19',
+            layerName: 'layer_PredictedBestAreaForMedicalKiosk_19',
+            pane: 'pane_PredictedBestAreaForMedicalKiosk_19',
+            onEachFeature: pop_PredictedBestAreaForMedicalKiosk_19,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_PredictedBestAreaForMedicalKiosk_19_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PredictedBestAreaForMedicalKiosk_19);
+        map.addLayer(layer_PredictedBestAreaForMedicalKiosk_19);
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+            {label: 'Predicted Best Area For Medical Kiosk<br /><table><tr><td style="text-align: center;"><img src="legend/PredictedBestAreaForMedicalKiosk_19_110.png" /></td><td>1 - 1</td></tr><tr><td style="text-align: center;"><img src="legend/PredictedBestAreaForMedicalKiosk_19_131.png" /></td><td>1 - 3</td></tr><tr><td style="text-align: center;"><img src="legend/PredictedBestAreaForMedicalKiosk_19_352.png" /></td><td>3 - 5</td></tr><tr><td style="text-align: center;"><img src="legend/PredictedBestAreaForMedicalKiosk_19_573.png" /></td><td>5 - 7</td></tr><tr><td style="text-align: center;"><img src="legend/PredictedBestAreaForMedicalKiosk_19_7104.png" /></td><td>7 - 10</td></tr></table>', layer: layer_PredictedBestAreaForMedicalKiosk_19},
+            {label: '<img src="legend/BestAreaForAllMedicalFecilities_18.png" /> Best Area For All Medical Fecilities', layer: layer_BestAreaForAllMedicalFecilities_18},
+            {label: '<img src="legend/VoronoiPolygonofPredictedBestArea_17.png" /> Voronoi Polygon of Predicted Best Area', layer: layer_VoronoiPolygonofPredictedBestArea_17},
+            {label: '<img src="legend/HealthCareCenter_16.png" /> Health Care Center', layer: layer_HealthCareCenter_16},
+            {label: '<img src="legend/NursingHome_15.png" /> Nursing Home', layer: layer_NursingHome_15},
+            {label: '<img src="legend/NonGovtHospital_14.png" /> Non Govt Hospital', layer: layer_NonGovtHospital_14},
+            {label: '<img src="legend/MetarnityCenter_13.png" /> Metarnity Center', layer: layer_MetarnityCenter_13},
+            {label: '<img src="legend/MedicalLab_12.png" /> Medical Lab', layer: layer_MedicalLab_12},
+            {label: '<img src="legend/GovtHospital_11.png" /> Govt Hospital', layer: layer_GovtHospital_11},
+            {label: '<img src="legend/GovtHospitalEclipse_10.png" /> Govt Hospital Eclipse', layer: layer_GovtHospitalEclipse_10},
+            {label: '<img src="legend/HealthCareCenterEclipse_9.png" /> Health Care Center Eclipse', layer: layer_HealthCareCenterEclipse_9},
+            {label: '<img src="legend/MedicalLabEclipse_8.png" /> Medical Lab Eclipse', layer: layer_MedicalLabEclipse_8},
+            {label: '<img src="legend/MetarnityCenterEclipse_7.png" /> Metarnity Center Eclipse', layer: layer_MetarnityCenterEclipse_7},
+            {label: '<img src="legend/NonGovtHospitalEclipse_6.png" /> Non Govt Hospital Eclipse', layer: layer_NonGovtHospitalEclipse_6},
+            {label: '<img src="legend/NusringHomeEclipse_5.png" /> Nusring Home Eclipse', layer: layer_NusringHomeEclipse_5},
+            {label: '<img src="legend/MajorRoads_4.png" /> Major Roads', layer: layer_MajorRoads_4},
+            {label: 'pop_den<br /><table><tr><td style="text-align: center;"><img src="legend/pop_den_3_00019000470.png" /></td><td>0.0019 - 0.0047</td></tr><tr><td style="text-align: center;"><img src="legend/pop_den_3_00047000571.png" /></td><td>0.0047 - 0.0057</td></tr><tr><td style="text-align: center;"><img src="legend/pop_den_3_00057000722.png" /></td><td>0.0057 - 0.0072</td></tr><tr><td style="text-align: center;"><img src="legend/pop_den_3_00072000923.png" /></td><td>0.0072 - 0.0092</td></tr><tr><td style="text-align: center;"><img src="legend/pop_den_3_00092002184.png" /></td><td>0.0092 - 0.0218</td></tr></table>', layer: layer_pop_den_3},
+            {label: '<img src="legend/WardBoundary_2.png" /> Ward Boundary', layer: layer_WardBoundary_2},
+            {label: '<img src="legend/KMC_1.png" /> KMC', layer: layer_KMC_1},
+            {label: "Street View", layer: layer_StreetView_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
+        setBounds();
+        map.addControl(new L.Control.Search({
+            layer: layer_KMC_1,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'wrd_area'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        </script>        
+    </body>
+</html>
